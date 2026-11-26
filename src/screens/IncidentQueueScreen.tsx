@@ -1,5 +1,6 @@
 import { FlashList } from '@shopify/flash-list';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useMemo } from 'react';
 import { IncidentRow } from '../components/IncidentRow';
 import { QueueProvider, useQueue } from '../context/QueueContext';
 import { formatElapsed } from '../format/time';
@@ -8,22 +9,21 @@ import type { Incident, SeverityFilter } from '../types/incident';
 const SEVERITY_FILTERS: readonly SeverityFilter[] = ['ALL', 'P1', 'P2', 'P3'];
 
 function IncidentQueueContent() {
-  const {
-    incidents,
-    bookmarkedIds,
-    query,
-    setQuery,
-    severity,
-    setSeverity,
-    bookmarkedOnly,
-    setBookmarkedOnly,
-    isLoading,
-    liveAlertCount,
-    now,
-    lastSyncedAt,
-  } = useQueue();
+  const incidents = useQueue((state) => state.incidents);
+  const bookmarkedIds = useQueue((state) => state.bookmarkedIds);
+  const query = useQueue((state) => state.query);
+  const setQuery = useQueue((state) => state.setQuery);
+  const severity = useQueue((state) => state.severity);
+  const setSeverity = useQueue((state) => state.setSeverity);
+  const bookmarkedOnly = useQueue((state) => state.bookmarkedOnly);
+  const setBookmarkedOnly = useQueue((state) => state.setBookmarkedOnly);
+  const isLoading = useQueue((state) => state.isLoading);
+  const liveAlertCount = useQueue((state) => state.liveAlertCount);
+  const now = useQueue((state) => state.now);
+  const lastSyncedAt = useQueue((state) => state.lastSyncedAt);
+  const actionError = useQueue((state) => state.actionError);
 
-  const visibleIncidents = incidents.filter((item) => {
+  const visibleIncidents = useMemo(() => incidents.filter((item) => {
     if (severity !== 'ALL' && item.severity !== severity) {
       return false;
     }
@@ -31,7 +31,7 @@ function IncidentQueueContent() {
       return false;
     }
     return true;
-  });
+  }), [incidents, severity, bookmarkedOnly, bookmarkedIds]);
 
   const renderItem = ({ item }: { item: Incident }) => <IncidentRow incident={item} />;
 
@@ -101,6 +101,7 @@ function IncidentQueueContent() {
       </View>
 
       {isLoading ? <Text style={styles.syncing}>Searching...</Text> : null}
+      {actionError ? <Text testID="action-error-banner" accessibilityRole="alert" style={styles.syncing}>{actionError}</Text> : null}
 
       <View style={styles.listWrap}>
         <FlashList

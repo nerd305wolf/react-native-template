@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useQueue } from '../context/QueueContext';
 import type { Incident } from '../types/incident';
@@ -7,12 +7,14 @@ interface IncidentRowProps {
   incident: Incident;
 }
 
-export function IncidentRow({ incident }: IncidentRowProps) {
-  const { bookmarkedIds, toggleBookmark } = useQueue();
-  const [expanded, setExpanded] = useState(false);
-  const [draftNote, setDraftNote] = useState('');
-
-  const bookmarked = bookmarkedIds.includes(incident.id);
+export const IncidentRow = memo(function IncidentRow({ incident }: IncidentRowProps) {
+  const bookmarked = useQueue((state) => state.bookmarkedIds.includes(incident.id));
+  const toggleBookmark = useQueue((state) => state.toggleBookmark);
+  const expanded = useQueue((state) => state.expandedId === incident.id);
+  const setExpandedId = useQueue((state) => state.setExpandedId);
+  const draftNote = useQueue((state) => state.notes[incident.id] ?? '');
+  const setNote = useQueue((state) => state.setNote);
+  const acknowledge = useQueue((state) => state.acknowledge);
 
   return (
     <View style={styles.card} testID={`incident-row-${incident.id}`}>
@@ -60,6 +62,7 @@ export function IncidentRow({ incident }: IncidentRowProps) {
             {bookmarked ? 'Saved' : 'Save'}
           </Text>
         </Pressable>
+        {incident.status === 'OPEN' ? <Pressable testID={`ack-button-${incident.id}`} accessibilityRole="button" onPress={() => { void acknowledge(incident.id); }} style={styles.bookmarkBtn}><Text style={styles.bookmarkText}>Acknowledge</Text></Pressable> : null}
       </View>
 
       <Text style={styles.title} numberOfLines={1}>
@@ -73,7 +76,7 @@ export function IncidentRow({ incident }: IncidentRowProps) {
           testID={`expand-button-${incident.id}`}
           accessibilityRole="button"
           accessibilityState={{ expanded }}
-          onPress={() => setExpanded((prev) => !prev)}
+          onPress={() => setExpandedId(expanded ? null : incident.id)}
           hitSlop={8}
         >
           <Text style={styles.expandText}>{expanded ? 'Hide details' : 'Details & note'}</Text>
@@ -86,7 +89,7 @@ export function IncidentRow({ incident }: IncidentRowProps) {
           <TextInput
             testID={`note-input-${incident.id}`}
             value={draftNote}
-            onChangeText={setDraftNote}
+            onChangeText={(note) => setNote(incident.id, note)}
             placeholder="Add a quick triage note..."
             placeholderTextColor="#6B7785"
             style={styles.noteInput}
@@ -95,7 +98,7 @@ export function IncidentRow({ incident }: IncidentRowProps) {
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {
